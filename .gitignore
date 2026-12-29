@@ -1,0 +1,23 @@
+# Sistem operasi
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Editor
+.vscode/
+.idea/
+*.swp
+*~
+
+# Log & berkas sementara
+*.log
+npm-debug.log*
+.cache/
+tmp/
+
+# Dependensi (proyek ini murni statis, folder ini tidak diperlukan)
+node_modules/
+
+# Rahasia / environment lokal
+.env
+.env.*
