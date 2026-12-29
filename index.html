@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="DANIAL 3D AI Office — ruang kerja riset akademik multi-agen 3D interaktif yang 100% statis dan gratis. Rapat 4 agen (Manager, Researcher, Analyst, Fact Checker) dengan Mode Manual Rp 0, Demo Otomatis, dan Ollama Lokal." />
+  <meta name="theme-color" content="#0b1120" />
+  <title>DANIAL 3D AI Office — Ruang Kerja Riset Multi-Agen 3D</title>
+
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1120'/%3E%3Cpath d='M32 8l22 12v24L32 56 10 44V20z' fill='none' stroke='%23f59e0b' stroke-width='4' stroke-linejoin='round'/%3E%3Cpath d='M10 20l22 12 22-12M32 32v24' fill='none' stroke='%2338bdf8' stroke-width='3' stroke-linejoin='round'/%3E%3Ccircle cx='32' cy='32' r='4' fill='%23a855f7'/%3E%3C/svg%3E" />
+
+  <!-- Tailwind CSS (CDN) sesuai spesifikasi; tampilan utama memakai css/style.css agar tetap rapi saat offline -->
+  <script src="https://cdn.tailwindcss.com" defer></script>
+
+  <link rel="stylesheet" href="./css/style.css" />
+
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
+</head>
+<body>
+  <div id="app">
+    <!-- ====================== TOPBAR / HUD ====================== -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="34" height="34" focusable="false">
+            <path d="M24 4 42 14v20L24 44 6 34V14z" fill="none" stroke="#f59e0b" stroke-width="3" stroke-linejoin="round" />
+            <path d="M6 14l18 10 18-10M24 24v20" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-linejoin="round" opacity="0.9" />
+            <circle cx="24" cy="24" r="3.2" fill="#a855f7" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1 class="brand-title">DANIAL 3D AI OFFICE</h1>
+          <p class="brand-subtitle">Ruang Kerja Riset Multi-Agen &bull; Gratis Rp 0 &bull; 100% Statis</p>
+        </div>
+      </div>
+
+      <div class="hud" aria-label="Metrik real-time">
+        <div class="hud-item">
+          <span class="hud-label">Agen Aktif</span>
+          <span class="hud-value" id="hud-active-agents">0/4</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">Mode</span>
+          <span class="mode-badge" id="mode-badge" data-mode="standby">Standby</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">Tugas Selesai</span>
+          <span class="hud-value" id="hud-tasks-done">0</span>
+        </div>
+        <div class="hud-item">
+          <span class="hud-label">Cek Fakta</span>
+          <span class="hud-value" id="hud-fact">0/0</span>
+        </div>
+      </div>
+
+      <div class="top-actions" role="group" aria-label="Aksi cepat">
+        <button type="button" class="top-btn toggle-btn active" id="btn-toggle-left" aria-expanded="true" title="Tampilkan / sembunyikan panel Tim">
+          <span class="top-ico" aria-hidden="true">◧</span><span class="top-btn-text">Tim</span>
+        </button>
+        <button type="button" class="top-btn toggle-btn active" id="btn-toggle-right" aria-expanded="true" title="Tampilkan / sembunyikan panel Riset">
+          <span class="top-ico" aria-hidden="true">◨</span><span class="top-btn-text">Panel</span>
+        </button>
+        <button type="button" class="top-btn toggle-btn" id="btn-perf" aria-pressed="false" title="Mode Hemat Performa: matikan bayangan, resolusi 1x, kurangi animasi dekorasi">
+          <span class="top-ico" aria-hidden="true">◐</span><span class="toggle-label">Perf Hemat</span>
+        </button>
+        <button type="button" class="top-btn toggle-btn" id="btn-sound" aria-pressed="false" title="Aktifkan / bisukan efek suara (default bisu)">
+          <span class="top-ico" aria-hidden="true">♪</span><span class="toggle-label">Suara: OFF</span>
+        </button>
+        <button type="button" class="top-btn top-btn--accent" id="btn-open-agents" title="Buka pengaturan agen: nama, peran, fokus, prompt, warna aksen">
+          <span class="top-ico" aria-hidden="true">⚙</span><span class="top-btn-text">Agen</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- ====================== WORKSPACE ====================== -->
+    <main class="workspace">
+      <!-- PANEL KIRI: TIM -->
+      <aside class="panel panel--left" id="panel-left" aria-label="Tim agen">
+        <div class="panel-head">
+          <div class="panel-head-text">
+            <h2 class="panel-title">Tim Riset</h2>
+            <p class="panel-sub">Klik agen untuk fokus kamera &amp; detail peran</p>
+          </div>
+          <button type="button" class="icon-btn panel-close" id="btn-close-left" aria-label="Tutup panel tim">×</button>
+        </div>
+        <div class="panel-scroll">
+          <div class="team-list" id="team-list"></div>
+
+          <section class="side-card">
+            <h3 class="side-card-title">Arti Warna Halo</h3>
+            <ul class="legend-list">
+              <li><span class="legend-dot" style="--dot:#64748b" aria-hidden="true"></span>Siaga (idle)</li>
+              <li><span class="legend-dot" style="--dot:#38bdf8" aria-hidden="true"></span>Berjalan menuju tempat</li>
+              <li><span class="legend-dot legend-dot--rainbow" aria-hidden="true"></span>Bekerja / Berbicara (warna agen, berdenyut)</li>
+              <li><span class="legend-dot" style="--dot:#10b981" aria-hidden="true"></span>Selesai bicara / tugas</li>
+            </ul>
+          </section>
+
+          <section class="side-card">
+            <h3 class="side-card-title">Alur Cepat Rp 0</h3>
+            <ol class="steps-list">
+              <li>Isi <strong>Topik Riset</strong> di tab Rapat.</li>
+              <li>Klik <strong>Salin Prompt Rapat (4 Agen)</strong>, jalankan di AI chat gratis pilihanmu.</li>
+              <li>Tempel jawabannya di kotak <strong>Tempel Hasil AI</strong>, lalu klik <strong>Putar Ulang di Kantor 3D</strong>.</li>
+              <li>Ekstrak <strong>Cek Fakta</strong>, atur <strong>Kanban</strong>, unduh laporan <strong>.md</strong>.</li>
+            </ol>
+          </section>
+
+          <p class="privacy-note">Tanpa server wajib. Semua data tersimpan di localStorage browser ini dan tidak dikirim ke mana pun.</p>
+        </div>
+      </aside>
+
+      <!-- STAGE 3D -->
+      <section class="stage" id="stage" aria-label="Kantor 3D interaktif">
+        <div class="viewport" id="viewport"></div>
+        <div class="labels-layer" id="labels" aria-hidden="true"></div>
+
+        <div class="webgl-fallback hidden" id="webgl-fallback" role="status">
+          <div class="fallback-card">
+            <span class="fallback-badge">Mode 2D</span>
+            <h2 class="fallback-title">Kantor 3D tidak dapat ditampilkan</h2>
+            <p class="fallback-message" id="fallback-message"></p>
+            <div class="fallback-team" id="fallback-team"></div>
+            <p class="fallback-note">Semua fitur riset tetap berjalan normal: prompt rapat, pemutaran log, Kanban, Cek Fakta, dan Riwayat.</p>
+          </div>
+        </div>
+
+        <div class="loading-overlay" id="loading-overlay" role="status" aria-live="polite">
+          <div class="loader" aria-hidden="true"></div>
+          <p>Menyiapkan kantor 3D…</p>
+        </div>
+
+        <div class="camera-bar" role="group" aria-label="Preset kamera">
+          <button type="button" class="cam-btn active" data-preset="iso" title="Tampilan isometrik seluruh kantor">Isometrik</button>
+          <button type="button" class="cam-btn" data-preset="meeting" title="Fokus ke meja rapat bundar">Meja Rapat</button>
+          <button type="button" class="cam-btn" data-preset="board" title="Fokus ke papan tulis riset">Papan Tulis</button>
+          <button type="button" class="cam-btn" data-preset="reset" title="Kembalikan kamera ke tampilan awal">Reset</button>
+        </div>
+
+        <div class="stage-hint" aria-hidden="true">Seret: putar &bull; Scroll: zoom &bull; Klik agen: detail peran</div>
+      </section>
+
+      <!-- PANEL KANAN: 4 TAB -->
+      <aside class="panel panel--right" id="panel-right" aria-label="Panel riset">
+        <div class="panel-head panel-head--tabs">
+          <div class="tab-bar" id="tab-bar" role="tablist" aria-label="Tab panel riset">
+            <button type="button" class="tab active" role="tab" aria-selected="true" data-tab="rapat">Rapat</button>
+            <button type="button" class="tab" role="tab" aria-selected="false" data-tab="kanban">Kanban <span class="tab-count" id="tab-count-kanban">0</span></button>
+            <button type="button" class="tab" role="tab" aria-selected="false" data-tab="cekfakta">Cek Fakta <span class="tab-count" id="tab-count-fact">0</span></button>
+            <button type="button" class="tab" role="tab" aria-selected="false" data-tab="riwayat">Riwayat <span class="tab-count" id="tab-count-history">0</span></button>
+          </div>
+          <button type="button" class="icon-btn panel-close" id="btn-close-right" aria-label="Tutup panel riset">×</button>
+        </div>
+
+        <div class="panel-body" id="panel-body">
+          <!-- ===== TAB: RAPAT ===== -->
+          <section class="tab-pane" data-pane="rapat" role="tabpanel" aria-label="Rapat">
+            <div class="field">
+              <label class="field-label" for="input-topic">Topik Riset</label>
+              <textarea id="input-topic" class="input textarea" rows="2" maxlength="300" placeholder="Contoh: Pengaruh media sosial terhadap literasi digital mahasiswa"></textarea>
+              <p class="field-hint">Tersimpan otomatis di browser ini.</p>
+            </div>
+
+            <div class="field">
+              <span class="field-label">Mode Operasi</span>
+              <div class="segmented" id="mode-switch" role="tablist" aria-label="Mode operasi">
+                <button type="button" class="seg-btn" role="tab" data-mode="demo">Demo Otomatis</button>
+                <button type="button" class="seg-btn" role="tab" data-mode="manual">Manual Rp 0</button>
+                <button type="button" class="seg-btn" role="tab" data-mode="ollama">Ollama Lokal</button>
+              </div>
+            </div>
+
+            <!-- Mode Manual Rp 0 -->
+            <div class="mode-pane" id="mode-pane-manual">
+              <div class="mode-intro">
+                <strong>Mode utama (Rp 0):</strong> salin prompt, jalankan di AI chat gratis mana pun, tempel hasilnya di bawah, lalu putar ulang sebagai rapat 3D.
+              </div>
+              <button type="button" class="btn btn-primary btn-block" id="btn-copy-joint">
+                <span class="btn-ico" aria-hidden="true">⧉</span><span class="btn-label">Salin Prompt Rapat (4 Agen)</span>
+              </button>
+              <div class="chips-label">Atau salin prompt per agen:</div>
+              <div class="agent-chips" id="agent-chips"></div>
+
+              <div class="field">
+                <label class="field-label" for="input-paste">Tempel Hasil AI</label>
+                <textarea id="input-paste" class="input textarea" rows="6" placeholder="Tempel jawaban AI di sini. Format yang dikenali:&#10;Manager: ...&#10;Researcher: ...&#10;Analyst: ...&#10;Fact Checker: ...&#10;(**Manager:**, [Manager]:, dan ### Manager juga dikenali)"></textarea>
+                <p class="field-hint paste-info" id="paste-info"></p>
+              </div>
+
+              <div class="playback-row">
+                <label class="field-label sr-only" for="select-speed">Kecepatan pemutaran</label>
+                <select id="select-speed" class="input select select--speed" aria-label="Kecepatan pemutaran"></select>
+                <button type="button" class="btn btn-primary grow" id="btn-play">
+                  <span class="btn-ico" aria-hidden="true">▶</span><span class="btn-label">Putar Ulang di Kantor 3D</span>
+                </button>
+              </div>
+              <div class="playback-row">
+                <button type="button" class="btn btn-ghost grow" id="btn-pause" disabled>
+                  <span class="btn-ico" aria-hidden="true">⏸</span><span class="btn-label">Jeda</span>
+                </button>
+                <button type="button" class="btn btn-ghost grow" id="btn-reset-office">
+                  <span class="btn-ico" aria-hidden="true">⟲</span><span class="btn-label">Reset Kantor</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Mode Demo Otomatis -->
+            <div class="mode-pane hidden" id="mode-pane-demo">
+              <div class="mode-intro">
+                <strong>Demo Otomatis:</strong> simulasi cepat tanpa internet. Empat agen berjalan ke meja rapat dan berdiskusi bergiliran tentang topik di atas (memakai contoh topik bila kosong).
+              </div>
+              <button type="button" class="btn btn-primary btn-block" id="btn-demo">
+                <span class="btn-ico" aria-hidden="true">▶</span><span class="btn-label">Mulai Demo Otomatis</span>
+              </button>
+              <button type="button" class="btn btn-danger-ghost btn-block hidden" id="btn-demo-stop">
+                <span class="btn-ico" aria-hidden="true">■</span><span class="btn-label">Hentikan Demo</span>
+              </button>
+            </div>
+
+            <!-- Mode Ollama Lokal -->
+            <div class="mode-pane hidden" id="mode-pane-ollama">
+              <div class="mode-intro">
+                <strong>Opsional &mdash; Ollama Lokal (gratis):</strong> jalankan model AI di komputermu sendiri. Rapat berjalan live dengan 4 agen bergiliran. Jika gagal, aplikasi otomatis beralih ke Mode Manual Rp 0.
+              </div>
+              <div class="grid-2">
+                <div class="field">
+                  <label class="field-label" for="input-ollama-url">Base URL</label>
+                  <input id="input-ollama-url" class="input" type="url" inputmode="url" placeholder="http://localhost:11434" autocomplete="off" spellcheck="false" />
+                </div>
+                <div class="field">
+                  <label class="field-label" for="input-ollama-model">Model</label>
+                  <input id="input-ollama-model" class="input" type="text" placeholder="llama3.2:1b" autocomplete="off" spellcheck="false" maxlength="80" />
+                </div>
+              </div>
+              <div class="ollama-status" id="ollama-status" data-state="idle" role="status" aria-live="polite">
+                <span class="ollama-dot" aria-hidden="true"></span><span class="ollama-status-text">Belum dicek.</span>
+              </div>
+              <div class="btn-row">
+                <button type="button" class="btn btn-ghost grow" id="btn-check-ollama">
+                  <span class="btn-ico" aria-hidden="true">⇄</span><span class="btn-label">Cek Koneksi</span>
+                </button>
+                <button type="button" class="btn btn-primary grow" id="btn-run-ollama">
+                  <span class="btn-ico" aria-hidden="true">▶</span><span class="btn-label">Jalankan Rapat Live</span>
+                </button>
+              </div>
+              <button type="button" class="btn btn-danger-ghost btn-block hidden" id="btn-ollama-stop">
+                <span class="btn-ico" aria-hidden="true">■</span><span class="btn-label">Hentikan Rapat Live</span>
+              </button>
+              <p class="field-hint">Tips: unduh model dulu di terminal <code>ollama pull llama3.2:1b</code>. Bila browser memblokir CORS, atur variabel lingkungan <code>OLLAMA_ORIGINS</code> lalu jalankan ulang Ollama. Detail ada di README.</p>
+            </div>
+
+            <!-- Log Rapat -->
+            <div class="log-section">
+              <div class="log-head">
+                <h3 class="section-title">Live Meeting Log</h3>
+                <div class="log-tools">
+                  <button type="button" class="btn btn-small btn-ghost" id="btn-interrupt" title="Tambahkan catatan atau pertanyaan user ke log">＋ Interupsi</button>
+                  <button type="button" class="btn btn-small btn-ghost" id="btn-copy-log" title="Salin seluruh log rapat">Salin Log</button>
+                  <button type="button" class="btn btn-small btn-ghost" id="btn-download-report" title="Unduh laporan rapat berformat Markdown">Unduh .md</button>
+                </div>
+              </div>
+              <div class="meeting-log" id="meeting-log" aria-live="polite"></div>
+            </div>
+          </section>
+
+          <!-- ===== TAB: KANBAN ===== -->
+          <section class="tab-pane hidden" data-pane="kanban" role="tabpanel" aria-label="Kanban">
+            <form class="task-form" id="task-form" autocomplete="off">
+              <div class="field">
+                <label class="field-label" for="input-task-title">Tugas Baru</label>
+                <input id="input-task-title" class="input" type="text" maxlength="140" placeholder="Contoh: Cari 5 artikel jurnal tentang literasi digital" />
+              </div>
+              <div class="grid-2">
+                <div class="field">
+                  <label class="field-label" for="input-task-agent">Agen</label>
+                  <select id="input-task-agent" class="input select"></select>
+                </div>
+                <div class="field">
+                  <label class="field-label" for="input-task-priority">Prioritas</label>
+                  <select id="input-task-priority" class="input select"></select>
+                </div>
+              </div>
+              <button type="submit" class="btn btn-primary btn-block">
+                <span class="btn-ico" aria-hidden="true">＋</span><span class="btn-label">Tambah Tugas</span>
+              </button>
+            </form>
+            <p class="field-hint">Tugas di kolom <strong>Berjalan</strong> membuat agen terkait berstatus "Bekerja" di kantor 3D dan mengetik di mejanya.</p>
+            <div class="kanban-board" id="kanban-board"></div>
+          </section>
+
+          <!-- ===== TAB: CEK FAKTA ===== -->
+          <section class="tab-pane hidden" data-pane="cekfakta" role="tabpanel" aria-label="Cek Fakta">
+            <div class="fact-top">
+              <p class="field-hint">Item diekstrak otomatis dari baris bertanda <code>[perlu cari rujukan asli]</code> dan bagian <strong>Daftar Cek ke Jurnal Asli</strong> pada hasil AI atau log rapat.</p>
+              <div class="btn-row">
+                <button type="button" class="btn btn-ghost grow" id="btn-extract-facts">
+                  <span class="btn-ico" aria-hidden="true">⇩</span><span class="btn-label">Ekstrak dari Log</span>
+                </button>
+                <button type="button" class="btn btn-ghost grow" id="btn-copy-facts">
+                  <span class="btn-ico" aria-hidden="true">⧉</span><span class="btn-label">Salin Checklist</span>
+                </button>
+              </div>
+              <div class="progress-wrap">
+                <div class="progress-track" role="progressbar" aria-label="Progres verifikasi cek fakta">
+                  <div class="progress-bar" id="fact-progress-bar"></div>
+                </div>
+                <p class="progress-label" id="fact-progress-label">0/0 diverifikasi</p>
+              </div>
+            </div>
+
+            <form class="fact-form" id="fact-form" autocomplete="off">
+              <label class="field-label sr-only" for="input-fact">Tambah item cek fakta manual</label>
+              <input id="input-fact" class="input" type="text" maxlength="400" placeholder="Tambah item verifikasi manual…" />
+              <button type="submit" class="btn btn-primary">
+                <span class="btn-ico" aria-hidden="true">＋</span><span class="btn-label">Tambah</span>
+              </button>
+            </form>
+            <div class="fact-list" id="fact-list"></div>
+          </section>
+
+          <!-- ===== TAB: RIWAYAT ===== -->
+          <section class="tab-pane hidden" data-pane="riwayat" role="tabpanel" aria-label="Riwayat">
+            <div class="history-tools">
+              <button type="button" class="btn btn-ghost grow" id="btn-export-backup">
+                <span class="btn-ico" aria-hidden="true">⇩</span><span class="btn-label">Export Backup (.json)</span>
+              </button>
+              <button type="button" class="btn btn-ghost grow" id="btn-import-backup">
+                <span class="btn-ico" aria-hidden="true">⇧</span><span class="btn-label">Import Backup (.json)</span>
+              </button>
+              <input type="file" id="input-import-backup" accept="application/json,.json" class="hidden" aria-hidden="true" tabindex="-1" />
+            </div>
+            <p class="field-hint">Riwayat sesi tersimpan otomatis di browser ini (maksimal 30 sesi). Muat kembali ke log &amp; kantor 3D, atau hapus.</p>
+            <div class="history-list" id="history-list"></div>
+
+            <div class="danger-zone">
+              <h4 class="danger-title">Zona Berbahaya</h4>
+              <p class="field-hint">Menghapus seluruh data lokal: topik, log rapat, Kanban, cek fakta, riwayat, dan pengaturan agen.</p>
+              <button type="button" class="btn btn-danger btn-block" id="btn-reset-all">
+                <span class="btn-ico" aria-hidden="true">⟲</span><span class="btn-label">Reset Semua Data</span>
+              </button>
+            </div>
+          </section>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- ====================== MODAL: PENGATURAN AGEN ====================== -->
+  <div class="modal" id="modal-agents" role="dialog" aria-modal="true" aria-labelledby="modal-agents-title" aria-hidden="true">
+    <div class="modal-card modal-card--lg">
+      <div class="modal-head">
+        <div class="modal-head-text">
+          <h3 class="modal-title" id="modal-agents-title">Pengaturan Agen</h3>
+          <p class="modal-sub">Ubah nama, peran, fokus, instruksi prompt, dan warna aksen. Perubahan langsung dipakai di kantor 3D, log, dan prompt.</p>
+        </div>
+        <button type="button" class="icon-btn" data-modal-close aria-label="Tutup pengaturan agen">×</button>
+      </div>
+      <div class="modal-body agent-editor">
+        <div class="agent-picker" id="agent-picker" role="tablist" aria-label="Pilih agen"></div>
+        <p class="agent-status-info" id="agent-status-info"></p>
+        <div class="agent-form">
+          <div class="grid-2">
+            <div class="field">
+              <label class="field-label" for="set-agent-name">Nama Tampilan</label>
+              <input id="set-agent-name" class="input" type="text" maxlength="24" autocomplete="off" />
+            </div>
+            <div class="field">
+              <label class="field-label" for="set-agent-role">Fokus Peran</label>
+              <input id="set-agent-role" class="input" type="text" maxlength="44" autocomplete="off" />
+            </div>
+          </div>
+          <div class="field">
+            <label class="field-label" for="set-agent-focus">Deskripsi Singkat</label>
+            <input id="set-agent-focus" class="input" type="text" maxlength="220" autocomplete="off" />
+          </div>
+          <div class="field">
+            <label class="field-label" for="set-agent-instruction">Instruksi Prompt Khusus</label>
+            <textarea id="set-agent-instruction" class="input textarea" rows="4" maxlength="800"></textarea>
+          </div>
+          <div class="field">
+            <label class="field-label" for="set-agent-color">Warna Aksen 3D</label>
+            <div class="color-row">
+              <input id="set-agent-color" class="color-input" type="color" aria-label="Pilih warna aksen agen" />
+              <span class="color-value" id="set-agent-color-value">#F59E0B</span>
+              <span class="field-hint">Dipakai untuk pakaian karakter, halo aktif, lampu meja, chip log, dan kartu Kanban.</span>
+            </div>
+          </div>
+          <div class="field">
+            <span class="field-label">Pratinjau Prompt Agen</span>
+            <pre class="prompt-preview" id="agent-prompt-preview"></pre>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn btn-danger-ghost" id="btn-reset-agent" title="Kembalikan agen ini ke pengaturan bawaan">Reset Agen</button>
+        <span class="spacer"></span>
+        <button type="button" class="btn btn-ghost" data-modal-close>Batal</button>
+        <button type="button" class="btn btn-primary" id="btn-save-agent">Simpan Perubahan</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====================== MODAL: INTERUPSI ====================== -->
+  <div class="modal" id="modal-interrupt" role="dialog" aria-modal="true" aria-labelledby="modal-interrupt-title" aria-hidden="true">
+    <div class="modal-card modal-card--sm">
+      <div class="modal-head">
+        <div class="modal-head-text">
+          <h3 class="modal-title" id="modal-interrupt-title">Interupsi / Catatan User</h3>
+          <p class="modal-sub">Catatan ini masuk ke Live Meeting Log sebagai suara user dan ikut terbawa di laporan.</p>
+        </div>
+        <button type="button" class="icon-btn" data-modal-close aria-label="Tutup interupsi">×</button>
+      </div>
+      <div class="modal-body">
+        <label class="field-label" for="input-interrupt">Catatan atau pertanyaan</label>
+        <textarea id="input-interrupt" class="input textarea" rows="4" maxlength="2000" placeholder="Contoh: Tambahkan konteks penelitian di Indonesia Timur."></textarea>
+        <p class="field-hint">Ctrl + Enter untuk langsung mengirim.</p>
+      </div>
+      <div class="modal-foot">
+        <span class="spacer"></span>
+        <button type="button" class="btn btn-ghost" data-modal-close>Batal</button>
+        <button type="button" class="btn btn-primary" id="btn-send-interrupt">Kirim ke Log</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-root"></div>
+  <div class="toast-root" id="toasts" aria-live="polite" aria-atomic="false"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
